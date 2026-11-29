@@ -1,86 +1,133 @@
 {% extends 'sms_app/base.html' %}
-{% block extra_css %}
-<style>
-  .layout { display: grid; grid-template-columns: 1fr 300px; gap: 32px; align-items: start; }
-  @media (max-width: 760px) { .layout { grid-template-columns: 1fr; } }
-  form { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 24px; }
-  label { display: block; font-weight: 600; margin-bottom: 6px; }
-  input, textarea { width: 100%; padding: 10px 12px; font: inherit; color: var(--ink);
-                    background: var(--paper); border: 1px solid var(--line); border-radius: 6px; }
-  textarea { resize: vertical; }
-  .field { margin-bottom: 18px; }
-  .hint { color: var(--muted); font-size: .875rem; margin-top: 4px; }
-  .error { color: var(--err-ink); font-size: .9rem; margin-top: 4px; }
-  .count { display: flex; justify-content: space-between; }
-  button { background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 6px;
-           padding: 11px 22px; font: inherit; font-weight: 600; cursor: pointer; }
-  button:disabled { opacity: .6; cursor: wait; }
-  .preview-title { font-weight: 600; margin-bottom: 10px; }
-  .phone { background: var(--surface); border: 1px solid var(--line); border-radius: 24px;
-           padding: 18px 14px; min-height: 220px; }
-  .to { text-align: center; color: var(--muted); font-size: .85rem; padding-bottom: 12px;
-        border-bottom: 1px solid var(--line); margin-bottom: 14px; overflow-wrap: anywhere; }
-  .bubble { background: var(--bubble); color: #fff; padding: 10px 14px; border-radius: 18px 18px 4px 18px;
-            margin-left: 28px; white-space: pre-wrap; overflow-wrap: anywhere; min-height: 40px; }
-  .bubble.empty { opacity: .45; font-style: italic; }
-</style>
-{% endblock %}
+{% block title %}Send SMS{% endblock %}
 
 {% block content %}
-<h1>Send a text message</h1>
-<p class="lead">Enter a Philippine mobile number and your message. Use authorized test recipients only.</p>
+<div class="page-head">
+  <h1>Send a text message</h1>
+  <p>Enter a Philippine mobile number and write your message. Send only to authorized test recipients.</p>
+</div>
 
-<div class="layout">
-  <form method="post" id="sms-form" novalidate>
+<div class="send-layout">
+  <form method="post" id="sms-form" class="card form-card" novalidate>
     {% csrf_token %}
-    <div class="field">
+
+    <div class="field{% if form.recipient.errors %} has-error{% endif %}">
       <label for="{{ form.recipient.id_for_label }}">{{ form.recipient.label }}</label>
-      {{ form.recipient }}
-      <div class="hint">Accepted: 09171234567 or +639171234567</div>
-      {% for e in form.recipient.errors %}<div class="error">{{ e }}</div>{% endfor %}
+      <div class="input-wrap">
+        <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/></svg>
+        {{ form.recipient }}
+      </div>
+      {% for e in form.recipient.errors %}
+        <div class="field-error" id="recipient-error">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v5M12 16h.01"/></svg>
+          {{ e }}
+        </div>
+      {% empty %}
+        <div class="hint">Format: 09171234567 or +639171234567</div>
+      {% endfor %}
     </div>
-    <div class="field">
+
+    <div class="field{% if form.message.errors %} has-error{% endif %}">
       <label for="id_message">{{ form.message.label }}</label>
       {{ form.message }}
-      <div class="count hint"><span id="segments">0 SMS</span><span id="chars">0 / 480</span></div>
-      {% for e in form.message.errors %}<div class="error">{{ e }}</div>{% endfor %}
+      <div class="meter" aria-hidden="true"><span id="meter-bar"></span></div>
+      <div class="counter" aria-live="polite">
+        <span id="segments">0 SMS</span>
+        <span id="chars">0 / 480 characters</span>
+      </div>
+      {% for e in form.message.errors %}
+        <div class="field-error">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v5M12 16h.01"/></svg>
+          {{ e }}
+        </div>
+      {% endfor %}
     </div>
-    <button type="submit" id="send-btn">Send SMS</button>
+
+    <div class="actions">
+      <button type="submit" class="btn btn-primary" id="send-btn">
+        <svg class="btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/></svg>
+        <span class="spinner" aria-hidden="true"></span>
+        <span id="send-label">Send SMS</span>
+      </button>
+      <button type="button" class="btn btn-ghost" id="clear-btn">Clear</button>
+    </div>
+
+    <div class="note">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+      <span>"Submitted" means TextBee accepted the request. It does not confirm the phone received the message, so check the recipient's phone to verify delivery.</span>
+    </div>
   </form>
 
   <aside aria-label="Message preview">
-    <div class="preview-title">Preview</div>
+    <p class="preview-label">Preview <small>How it will look</small></p>
     <div class="phone">
-      <div class="to" id="pv-to">To: (no number yet)</div>
-      <div class="bubble empty" id="pv-msg">Your message appears here</div>
+      <div class="phone-notch"></div>
+      <div class="phone-to">
+        <div class="avatar" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+        </div>
+        <div class="num empty" id="pv-to">No recipient yet</div>
+      </div>
+      <div class="thread">
+        <div class="bubble empty" id="pv-msg">Your message appears here</div>
+        <div class="bubble-meta" id="pv-meta">Not sent</div>
+      </div>
     </div>
   </aside>
 </div>
+{% endblock %}
 
+{% block scripts %}
 <script>
-  const msg = document.getElementById('id_message');
-  const rcpt = document.getElementById('id_recipient');
-  const chars = document.getElementById('chars');
-  const segs = document.getElementById('segments');
-  const pvMsg = document.getElementById('pv-msg');
-  const pvTo = document.getElementById('pv-to');
+  (function () {
+    const LIMIT = 480;
+    const form = document.getElementById('sms-form');
+    const msg = document.getElementById('id_message');
+    const rcpt = document.getElementById('id_recipient');
+    const chars = document.getElementById('chars');
+    const segs = document.getElementById('segments');
+    const bar = document.getElementById('meter-bar');
+    const pvMsg = document.getElementById('pv-msg');
+    const pvTo = document.getElementById('pv-to');
 
-  function refresh() {
-    const n = msg.value.length;
-    chars.textContent = n + ' / 480';
-    const s = n === 0 ? 0 : (n <= 160 ? 1 : Math.ceil(n / 153));
-    segs.textContent = s + (s === 1 ? ' SMS' : ' SMS segments');
-    pvMsg.textContent = n ? msg.value : 'Your message appears here';
-    pvMsg.classList.toggle('empty', n === 0);
-    pvTo.textContent = 'To: ' + (rcpt.value.trim() || '(no number yet)');
-  }
-  msg.addEventListener('input', refresh);
-  rcpt.addEventListener('input', refresh);
-  refresh();
+    function refresh() {
+      const n = msg.value.length;
+      const near = n > LIMIT * 0.9;
+      chars.textContent = n + ' / ' + LIMIT + ' characters';
+      chars.classList.toggle('near', near);
+      const s = n === 0 ? 0 : (n <= 160 ? 1 : Math.ceil(n / 153));
+      segs.textContent = s === 1 ? '1 SMS' : s + ' SMS segments';
+      bar.style.width = Math.min(100, n / LIMIT * 100) + '%';
+      bar.classList.toggle('near', near);
 
-  document.getElementById('sms-form').addEventListener('submit', function () {
-    const b = document.getElementById('send-btn');
-    b.disabled = true; b.textContent = 'Sending...';
-  });
+      pvMsg.textContent = n ? msg.value : 'Your message appears here';
+      pvMsg.classList.toggle('empty', n === 0);
+      const to = rcpt.value.trim();
+      pvTo.textContent = to || 'No recipient yet';
+      pvTo.classList.toggle('empty', !to);
+    }
+
+    msg.addEventListener('input', refresh);
+    rcpt.addEventListener('input', refresh);
+    refresh();
+
+    document.getElementById('clear-btn').addEventListener('click', function () {
+      rcpt.value = '';
+      msg.value = '';
+      refresh();
+      rcpt.focus();
+    });
+
+    form.addEventListener('submit', function () {
+      const b = document.getElementById('send-btn');
+      b.disabled = true;
+      b.classList.add('loading');
+      document.getElementById('send-label').textContent = 'Sending…';
+    });
+
+    // Put the cursor on the first field with an error
+    const firstError = form.querySelector('.has-error input, .has-error textarea');
+    if (firstError) firstError.focus();
+  })();
 </script>
 {% endblock %}

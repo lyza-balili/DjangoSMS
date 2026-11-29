@@ -18,7 +18,13 @@ A Django web app where a user enters a Philippine mobile number and a message, a
 - Accepts `09XXXXXXXXX`, `639XXXXXXXXX`, `+639XXXXXXXXX` (normalized to `+639XXXXXXXXX`)
 - Error handling: missing/incorrect credentials, network errors, timeouts, provider rejections, provider downtime
 - Honest status: shows **"submitted"**, never claims delivery
-- **Extras:** live character counter + SMS segment count, message preview, sending history with simple dashboard (attempts / submitted / failed)
+- **Extras:**
+  - Live character counter with SMS segment count and a progress bar
+  - Live phone-style message preview
+  - Sending history dashboard: total / submitted / failed / success rate
+  - Filter history by status (All / Submitted / Failed)
+  - "Send again" button that pre-fills the form from a past message
+  - Clear button, loading spinner while sending, dismissible alerts, light and dark mode
 - CSRF protection, credentials only in environment variables
 
 ## Technologies and dependencies
@@ -48,6 +54,7 @@ sms_project/
     ├── models.py           # SMSLog: one row per sending attempt
     ├── urls.py             # "/" and "/history/"
     ├── tests.py            # automated tests (provider mocked)
+    ├── static/sms_app/css/ # style.css (all page styling)
     └── templates/sms_app/  # base.html, send.html, history.html
 ```
 

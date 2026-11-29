@@ -29,15 +29,31 @@ def send_view(request):
                 )
                 return redirect('send')  # Post/Redirect/Get: avoids double-sending on refresh
     else:
-        form = SMSForm()
+        # "Send again" links from the History page pre-fill the form (?to=...&msg=...)
+        form = SMSForm(initial={
+            'recipient': request.GET.get('to', ''),
+            'message': request.GET.get('msg', ''),
+        })
     return render(request, 'sms_app/send.html', {'form': form})
 
 
 def history_view(request):
-    logs = SMSLog.objects.all()[:50]
+    status = request.GET.get('status', '').upper()
+    logs = SMSLog.objects.all()
+    if status in SMSLog.Status.values:
+        logs = logs.filter(status=status)
+    else:
+        status = ''
+
     stats = SMSLog.objects.aggregate(
         total=Count('id'),
         submitted=Count('id', filter=Q(status=SMSLog.Status.SUBMITTED)),
         failed=Count('id', filter=Q(status=SMSLog.Status.FAILED)),
     )
-    return render(request, 'sms_app/history.html', {'logs': logs, 'stats': stats})
+    stats['rate'] = round(stats['submitted'] * 100 / stats['total']) if stats['total'] else 0
+
+    return render(request, 'sms_app/history.html', {
+        'logs': logs[:50],
+        'stats': stats,
+        'status': status,
+    })

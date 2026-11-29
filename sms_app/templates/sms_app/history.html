@@ -1,50 +1,80 @@
 {% extends 'sms_app/base.html' %}
-{% block title %}History - SMS Sender{% endblock %}
-{% block extra_css %}
-<style>
-  .stats { display: flex; gap: 32px; margin-bottom: 24px; flex-wrap: wrap; }
-  .stat b { display: block; font-size: 1.7rem; letter-spacing: -.02em; }
-  .stat span { color: var(--muted); font-size: .9rem; }
-  .table-wrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
-  table { border-collapse: collapse; width: 100%; min-width: 620px; }
-  th, td { text-align: left; padding: 12px 16px; border-bottom: 1px solid var(--line); vertical-align: top; }
-  th { color: var(--muted); font-weight: 600; font-size: .875rem; }
-  tr:last-child td { border-bottom: 0; }
-  .pill { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: .8rem; font-weight: 600; }
-  .pill.SUBMITTED { background: var(--ok-bg); color: var(--ok-ink); }
-  .pill.FAILED { background: var(--err-bg); color: var(--err-ink); }
-  .small { color: var(--muted); font-size: .85rem; }
-  .empty { padding: 32px; text-align: center; color: var(--muted); }
-</style>
-{% endblock %}
-{% block content %}
-<h1>Sending history</h1>
-<p class="lead">Your last 50 attempts. "Submitted" means the provider accepted the request, not that the phone received it.</p>
+{% block title %}History{% endblock %}
 
-<div class="stats">
-  <div class="stat"><b>{{ stats.total }}</b><span>Attempts</span></div>
-  <div class="stat"><b>{{ stats.submitted }}</b><span>Submitted</span></div>
-  <div class="stat"><b>{{ stats.failed }}</b><span>Failed</span></div>
+{% block content %}
+<div class="page-head">
+  <h1>Sending history</h1>
+  <p>Every sending attempt, newest first. "Submitted" means the provider accepted the request, not that the phone received it.</p>
 </div>
 
-<div class="table-wrap">
-{% if logs %}
-  <table>
-    <thead><tr><th>When</th><th>Recipient</th><th>Message</th><th>Status</th></tr></thead>
-    <tbody>
-    {% for log in logs %}
-      <tr>
-        <td>{{ log.created_at|date:"M d, Y H:i" }}</td>
-        <td>{{ log.recipient }}</td>
-        <td>{{ log.message|truncatechars:80 }}</td>
-        <td><span class="pill {{ log.status }}">{{ log.get_status_display }}</span>
-            {% if log.status == 'FAILED' %}<div class="small">{{ log.detail }}</div>{% endif %}</td>
-      </tr>
-    {% endfor %}
-    </tbody>
-  </table>
-{% else %}
-  <div class="empty">No messages yet. <a href="{% url 'send' %}">Send your first SMS</a>.</div>
-{% endif %}
+<div class="stats">
+  <div class="card stat">
+    <div class="stat-label"><span class="dot"></span>Total attempts</div>
+    <div class="stat-value">{{ stats.total }}</div>
+  </div>
+  <div class="card stat">
+    <div class="stat-label"><span class="dot ok"></span>Submitted</div>
+    <div class="stat-value">{{ stats.submitted }}</div>
+  </div>
+  <div class="card stat">
+    <div class="stat-label"><span class="dot err"></span>Failed</div>
+    <div class="stat-value">{{ stats.failed }}</div>
+  </div>
+  <div class="card stat">
+    <div class="stat-label"><span class="dot accent"></span>Success rate</div>
+    <div class="stat-value">{{ stats.rate }}%</div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="toolbar">
+    <nav class="tabs" aria-label="Filter by status">
+      <a href="{% url 'history' %}" class="{% if not status %}active{% endif %}">All</a>
+      <a href="?status=submitted" class="{% if status == 'SUBMITTED' %}active{% endif %}">Submitted</a>
+      <a href="?status=failed" class="{% if status == 'FAILED' %}active{% endif %}">Failed</a>
+    </nav>
+    <span class="count">Showing {{ logs|length }} most recent</span>
+  </div>
+
+  {% if logs %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Date &amp; time</th><th>Recipient</th><th>Message</th><th>Status</th><th><span class="sr-only">Actions</span></th></tr>
+      </thead>
+      <tbody>
+      {% for log in logs %}
+        <tr>
+          <td class="when">{{ log.created_at|date:"M d, Y" }}<br>{{ log.created_at|date:"g:i A" }}</td>
+          <td class="recipient">{{ log.recipient }}</td>
+          <td class="msg" title="{{ log.message }}">{{ log.message|truncatechars:90 }}</td>
+          <td>
+            <span class="pill {{ log.status }}">
+              {% if log.status == 'SUBMITTED' %}
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5L20 7"/></svg>
+              {% else %}
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+              {% endif %}
+              {{ log.get_status_display }}
+            </span>
+            {% if log.status == 'FAILED' and log.detail %}<div class="detail">{{ log.detail }}</div>{% endif %}
+          </td>
+          <td class="act">
+            <a class="btn btn-ghost btn-sm" href="{% url 'send' %}?to={{ log.recipient|urlencode }}&amp;msg={{ log.message|urlencode }}">Send again</a>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <div class="avatar" aria-hidden="true">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+    </div>
+    <p>{% if status %}No {{ status|lower }} messages yet.{% else %}No messages sent yet.{% endif %}</p>
+    <a class="btn btn-primary" href="{% url 'send' %}">Send your first SMS</a>
+  </div>
+  {% endif %}
 </div>
 {% endblock %}

@@ -89,3 +89,15 @@ class HistoryTests(TestCase):
         SMSLog.objects.create(recipient='+639171234567', message='Hi', status='SUBMITTED')
         r = self.client.get(reverse('history'))
         self.assertContains(r, '+639171234567')
+
+    def test_history_filter_by_status(self):
+        SMSLog.objects.create(recipient='+639171111111', message='ok', status='SUBMITTED')
+        SMSLog.objects.create(recipient='+639172222222', message='bad', status='FAILED')
+        r = self.client.get(reverse('history'), {'status': 'failed'})
+        self.assertContains(r, '+639172222222')
+        self.assertNotContains(r, '+639171111111')
+
+    def test_send_again_prefills_form(self):
+        r = self.client.get(reverse('send'), {'to': '+639171234567', 'msg': 'Hello again'})
+        self.assertContains(r, 'value="+639171234567"')
+        self.assertContains(r, 'Hello again')
