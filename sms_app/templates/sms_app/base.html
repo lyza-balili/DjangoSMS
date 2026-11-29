@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}SMS Sender{% endblock %}</title>
+  <style>
+    :root {
+      --paper: #f4f6f8; --surface: #ffffff; --ink: #1b2a41; --muted: #5d6b7e;
+      --line: #d9dfe7; --accent: #0f766e; --accent-ink: #ffffff;
+      --ok-bg: #e3f4ef; --ok-ink: #0b5a53; --err-bg: #fce8e6; --err-ink: #9b1c1c;
+      --bubble: #0f766e;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root { --paper: #111821; --surface: #1a2330; --ink: #e8edf3; --muted: #9aa8b9;
+              --line: #2d3a4b; --accent: #2dd4bf; --accent-ink: #0b1a18;
+              --ok-bg: #123a36; --ok-ink: #9ae6da; --err-bg: #3d1a1a; --err-ink: #fca5a5; --bubble: #14746b; }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--paper); color: var(--ink);
+           font: 16px/1.5 "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; }
+    header { background: var(--surface); border-bottom: 1px solid var(--line); }
+    .bar { max-width: 960px; margin: 0 auto; padding: 14px 20px; display: flex;
+           align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+    .brand { font-weight: 700; font-size: 1.15rem; letter-spacing: -.01em; }
+    nav a { color: var(--muted); text-decoration: none; margin-left: 20px; padding-bottom: 4px; }
+    nav a.active, nav a:hover { color: var(--ink); border-bottom: 2px solid var(--accent); }
+    main { max-width: 960px; margin: 0 auto; padding: 28px 20px 60px; }
+    h1 { font-size: 1.6rem; margin: 0 0 4px; letter-spacing: -.02em; }
+    .lead { color: var(--muted); margin: 0 0 24px; }
+    .msg { padding: 12px 16px; border-radius: 6px; margin-bottom: 20px; border-left: 4px solid; }
+    .msg.success { background: var(--ok-bg); color: var(--ok-ink); border-color: var(--ok-ink); }
+    .msg.error { background: var(--err-bg); color: var(--err-ink); border-color: var(--err-ink); }
+    :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  </style>
+  {% block extra_css %}{% endblock %}
+</head>
+<body>
+  <header>
+    <div class="bar">
+      <span class="brand">SMS Sender</span>
+      <nav>
+        <a href="{% url 'send' %}" class="{% if request.resolver_match.url_name == 'send' %}active{% endif %}">Send</a>
+        <a href="{% url 'history' %}" class="{% if request.resolver_match.url_name == 'history' %}active{% endif %}">History</a>
+      </nav>
+    </div>
+  </header>
+  <main>
+    {% for message in messages %}
+      <div class="msg {{ message.tags }}" role="alert">{{ message }}</div>
+    {% endfor %}
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

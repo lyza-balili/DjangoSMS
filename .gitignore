@@ -1,0 +1,16 @@
+# Virtual environment
+venv/
+.venv/
+env/
+# Secrets
+.env
+# Python cache
+__pycache__/
+*.pyc
+# Local database
+db.sqlite3
+# OS / editor
+.DS_Store
+.vscode/
+.idea/
+staticfiles/

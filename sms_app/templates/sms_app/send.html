@@ -1,0 +1,86 @@
+{% extends 'sms_app/base.html' %}
+{% block extra_css %}
+<style>
+  .layout { display: grid; grid-template-columns: 1fr 300px; gap: 32px; align-items: start; }
+  @media (max-width: 760px) { .layout { grid-template-columns: 1fr; } }
+  form { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 24px; }
+  label { display: block; font-weight: 600; margin-bottom: 6px; }
+  input, textarea { width: 100%; padding: 10px 12px; font: inherit; color: var(--ink);
+                    background: var(--paper); border: 1px solid var(--line); border-radius: 6px; }
+  textarea { resize: vertical; }
+  .field { margin-bottom: 18px; }
+  .hint { color: var(--muted); font-size: .875rem; margin-top: 4px; }
+  .error { color: var(--err-ink); font-size: .9rem; margin-top: 4px; }
+  .count { display: flex; justify-content: space-between; }
+  button { background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 6px;
+           padding: 11px 22px; font: inherit; font-weight: 600; cursor: pointer; }
+  button:disabled { opacity: .6; cursor: wait; }
+  .preview-title { font-weight: 600; margin-bottom: 10px; }
+  .phone { background: var(--surface); border: 1px solid var(--line); border-radius: 24px;
+           padding: 18px 14px; min-height: 220px; }
+  .to { text-align: center; color: var(--muted); font-size: .85rem; padding-bottom: 12px;
+        border-bottom: 1px solid var(--line); margin-bottom: 14px; overflow-wrap: anywhere; }
+  .bubble { background: var(--bubble); color: #fff; padding: 10px 14px; border-radius: 18px 18px 4px 18px;
+            margin-left: 28px; white-space: pre-wrap; overflow-wrap: anywhere; min-height: 40px; }
+  .bubble.empty { opacity: .45; font-style: italic; }
+</style>
+{% endblock %}
+
+{% block content %}
+<h1>Send a text message</h1>
+<p class="lead">Enter a Philippine mobile number and your message. Use authorized test recipients only.</p>
+
+<div class="layout">
+  <form method="post" id="sms-form" novalidate>
+    {% csrf_token %}
+    <div class="field">
+      <label for="{{ form.recipient.id_for_label }}">{{ form.recipient.label }}</label>
+      {{ form.recipient }}
+      <div class="hint">Accepted: 09171234567 or +639171234567</div>
+      {% for e in form.recipient.errors %}<div class="error">{{ e }}</div>{% endfor %}
+    </div>
+    <div class="field">
+      <label for="id_message">{{ form.message.label }}</label>
+      {{ form.message }}
+      <div class="count hint"><span id="segments">0 SMS</span><span id="chars">0 / 480</span></div>
+      {% for e in form.message.errors %}<div class="error">{{ e }}</div>{% endfor %}
+    </div>
+    <button type="submit" id="send-btn">Send SMS</button>
+  </form>
+
+  <aside aria-label="Message preview">
+    <div class="preview-title">Preview</div>
+    <div class="phone">
+      <div class="to" id="pv-to">To: (no number yet)</div>
+      <div class="bubble empty" id="pv-msg">Your message appears here</div>
+    </div>
+  </aside>
+</div>
+
+<script>
+  const msg = document.getElementById('id_message');
+  const rcpt = document.getElementById('id_recipient');
+  const chars = document.getElementById('chars');
+  const segs = document.getElementById('segments');
+  const pvMsg = document.getElementById('pv-msg');
+  const pvTo = document.getElementById('pv-to');
+
+  function refresh() {
+    const n = msg.value.length;
+    chars.textContent = n + ' / 480';
+    const s = n === 0 ? 0 : (n <= 160 ? 1 : Math.ceil(n / 153));
+    segs.textContent = s + (s === 1 ? ' SMS' : ' SMS segments');
+    pvMsg.textContent = n ? msg.value : 'Your message appears here';
+    pvMsg.classList.toggle('empty', n === 0);
+    pvTo.textContent = 'To: ' + (rcpt.value.trim() || '(no number yet)');
+  }
+  msg.addEventListener('input', refresh);
+  rcpt.addEventListener('input', refresh);
+  refresh();
+
+  document.getElementById('sms-form').addEventListener('submit', function () {
+    const b = document.getElementById('send-btn');
+    b.disabled = true; b.textContent = 'Sending...';
+  });
+</script>
+{% endblock %}
