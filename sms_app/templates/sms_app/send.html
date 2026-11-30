@@ -1,133 +1,682 @@
+
 {% extends 'sms_app/base.html' %}
 {% block title %}Send SMS{% endblock %}
 
 {% block content %}
+
+<style>
+/* ==============================
+   LIGHT PINK SMS SENDER THEME
+============================== */
+
+:root {
+  --pink-bg: #f3eaed;
+  --pink-light: #ffe4ed;
+  --pink: #f472a0;
+  --pink-dark: #db477d;
+  --pink-border: #f8c3d5;
+  --text-dark: #51263b;
+  --text-muted: #916b7c;
+  --white: #ffffff;
+}
+
+/* Main page */
+
+body {
+  background: var(--pink-bg);
+}
+
+.page-head {
+  max-width: 850px;
+  margin: 35px auto 25px;
+  padding: 0 20px;
+}
+
+.page-head h1 {
+  color: var(--text-dark);
+  font-size: 28px;
+  font-weight: 750;
+  margin-bottom: 8px;
+}
+
+.page-head p {
+  color: var(--text-muted);
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+/* Main layout */
+
+.send-layout {
+  max-width: 850px;
+  margin: 0 auto;
+  padding: 0 20px 40px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(220px, 0.8fr);
+  gap: 25px;
+  align-items: start;
+}
+
+/* Form card */
+
+.form-card {
+  background: var(--white);
+  border: 1px solid var(--pink-border);
+  border-radius: 18px;
+  padding: 25px;
+  box-shadow: 0 8px 25px rgba(219, 71, 125, 0.08);
+}
+
+/* Form fields */
+
+.field {
+  margin-bottom: 23px;
+}
+
+.field label {
+  display: block;
+  color: var(--text-dark);
+  font-size: 14px;
+  font-weight: 700;
+  margin-bottom: 9px;
+}
+
+.input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.input-wrap .icon {
+  position: absolute;
+  left: 14px;
+  color: var(--pink-dark);
+  pointer-events: none;
+}
+
+#id_recipient,
+#id_message {
+  width: 100%;
+  box-sizing: border-box;
+  background: #fff9fb;
+  border: 1px solid var(--pink-border);
+  border-radius: 11px;
+  padding: 13px 15px;
+  color: var(--text-dark);
+  font-family: inherit;
+  font-size: 14px;
+  outline: none;
+  transition: 0.2s ease;
+}
+
+#id_recipient {
+  padding-left: 43px;
+  height: 47px;
+}
+
+#id_message {
+  min-height: 140px;
+  resize: vertical;
+  line-height: 1.6;
+}
+
+#id_recipient:focus,
+#id_message:focus {
+  border-color: var(--pink);
+  background: white;
+  box-shadow: 0 0 0 3px rgba(244, 114, 160, 0.15);
+}
+
+.hint {
+  margin-top: 8px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+/* Validation */
+
+.has-error input,
+.has-error textarea {
+  border-color: #e34c66 !important;
+}
+
+.field-error {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 8px;
+  color: #d93657;
+  font-size: 12px;
+}
+
+/* Character meter */
+
+.meter {
+  height: 6px;
+  background: var(--pink-light);
+  border-radius: 20px;
+  margin-top: 12px;
+  overflow: hidden;
+}
+
+#meter-bar {
+  display: block;
+  width: 0%;
+  height: 100%;
+  background: var(--pink);
+  border-radius: 20px;
+  transition: width 0.2s ease;
+}
+
+#meter-bar.near {
+  background: #e58b45;
+}
+
+.counter {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 9px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.counter .near {
+  color: #d47a35;
+  font-weight: 700;
+}
+
+/* Buttons */
+
+.actions {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 22px;
+}
+
+.btn {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 11px 22px;
+  border-radius: 10px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.btn-primary {
+  background: var(--pink-dark);
+  color: white;
+  border: 1px solid var(--pink-dark);
+  box-shadow: 0 4px 10px rgba(219, 71, 125, 0.2);
+}
+
+.btn-primary:hover {
+  background: #c9346a;
+  transform: translateY(-1px);
+}
+
+.btn-ghost {
+  background: white;
+  color: var(--pink-dark);
+  border: 1px solid var(--pink-border);
+}
+
+.btn-ghost:hover {
+  background: var(--pink-bg);
+  border-color: var(--pink);
+}
+
+.btn:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+/* Sending animation */
+
+.spinner {
+  display: none;
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgba(255,255,255,0.4);
+  border-top-color: white;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+
+.loading .spinner {
+  display: inline-block;
+}
+
+.loading .btn-icon {
+  display: none;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+/* Information notice */
+
+.note {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  background: lab(86.06% 2.07 -0.39);
+  border: 1px solid var(--pink-border);
+  border-radius: 11px;
+  padding: 13px;
+  margin-top: 23px;
+  color: var(--text-dark);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.note svg {
+  flex-shrink: 0;
+  color: var(--pink-dark);
+  margin-top: 1px;
+}
+
+/* Phone preview */
+
+.preview-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: var(--text-dark);
+  font-size: 14px;
+  font-weight: 700;
+  margin: 0 0 12px;
+}
+
+.preview-label small {
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.phone {
+  width: 100%;
+  max-width: 235px;
+  min-height: 370px;
+  box-sizing: border-box;
+  margin: 0 auto;
+  background: white;
+  border: 5px solid #493344;
+  border-radius: 30px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 8px 20px rgba(81, 38, 59, 0.12);
+}
+
+.phone-notch {
+  width: 48px;
+  height: 5px;
+  background: #ead6df;
+  border-radius: 10px;
+  margin: 0 auto 15px;
+}
+
+.phone-to {
+  text-align: center;
+  padding: 0 0 13px;
+  border-bottom: 1px solid var(--pink-light);
+}
+
+.avatar {
+  width: 38px;
+  height: 38px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin: 0 auto 7px;
+  background: var(--pink-light);
+  color: var(--pink-dark);
+  border-radius: 50%;
+}
+
+.num {
+  font-size: 12px;
+  color: var(--text-dark);
+  overflow-wrap: anywhere;
+}
+
+.empty {
+  color: #b49aa7 !important;
+  font-style: italic;
+}
+
+.thread {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: flex-end;
+  padding-top: 15px;
+  gap: 7px;
+  min-width: 0;
+}
+
+.bubble {
+  max-width: 90%;
+  padding: 11px 13px;
+  background: var(--pink-light);
+  color: var(--text-dark);
+  border-radius: 15px 15px 3px 15px;
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.bubble-meta {
+  color: var(--text-muted);
+  font-size: 10px;
+  margin-right: 3px;
+}
+
+/* Responsive layout */
+
+@media (max-width: 650px) {
+  .page-head {
+    margin-top: 25px;
+  }
+
+  .page-head h1 {
+    font-size: 23px;
+  }
+
+  .send-layout {
+    grid-template-columns: 1fr;
+    gap: 30px;
+  }
+
+  .form-card {
+    padding: 18px;
+  }
+
+  .phone {
+    max-width: 250px;
+  }
+}
+
+@media (max-width: 380px) {
+  .counter {
+    flex-direction: column;
+  }
+
+  .actions {
+    flex-direction: column;
+  }
+
+  .btn {
+    width: 100%;
+  }
+}
+</style>
+
 <div class="page-head">
   <h1>Send a text message</h1>
-  <p>Enter a Philippine mobile number and write your message. Send only to authorized test recipients.</p>
+  <p>
+    Enter a mobile number and type your message below.
+    You can preview your message before sending.
+  </p>
 </div>
 
 <div class="send-layout">
-  <form method="post" id="sms-form" class="card form-card" novalidate>
+
+  <form method="post" id="sms-form"
+        class="card form-card" novalidate>
+
     {% csrf_token %}
 
     <div class="field{% if form.recipient.errors %} has-error{% endif %}">
-      <label for="{{ form.recipient.id_for_label }}">{{ form.recipient.label }}</label>
+
+      <label for="{{ form.recipient.id_for_label }}">
+        Recipient's mobile number
+      </label>
+
       <div class="input-wrap">
-        <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/></svg>
+        <svg class="icon" width="18" height="18"
+             viewBox="0 0 24 24" fill="none"
+             stroke="currentColor" stroke-width="2"
+             stroke-linecap="round" stroke-linejoin="round"
+             aria-hidden="true">
+          <rect x="6" y="2" width="12" height="20" rx="2"/>
+          <path d="M11 18h2"/>
+        </svg>
+
         {{ form.recipient }}
       </div>
+
       {% for e in form.recipient.errors %}
         <div class="field-error" id="recipient-error">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v5M12 16h.01"/></svg>
           {{ e }}
         </div>
       {% empty %}
-        <div class="hint">Format: 09171234567 or +639171234567</div>
+        <div class="hint">
+          Example: 09171234567 or +639171234567
+        </div>
       {% endfor %}
+
     </div>
 
     <div class="field{% if form.message.errors %} has-error{% endif %}">
-      <label for="id_message">{{ form.message.label }}</label>
+
+      <label for="id_message">Your message</label>
+
       {{ form.message }}
-      <div class="meter" aria-hidden="true"><span id="meter-bar"></span></div>
+
+      <div class="meter" aria-hidden="true">
+        <span id="meter-bar"></span>
+      </div>
+
       <div class="counter" aria-live="polite">
-        <span id="segments">0 SMS</span>
+        <span id="segments">0 SMS segments</span>
         <span id="chars">0 / 480 characters</span>
       </div>
+
       {% for e in form.message.errors %}
         <div class="field-error">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v5M12 16h.01"/></svg>
           {{ e }}
         </div>
       {% endfor %}
+
     </div>
 
     <div class="actions">
+
       <button type="submit" class="btn btn-primary" id="send-btn">
-        <svg class="btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/></svg>
+
+        <svg class="btn-icon" width="16" height="16"
+             viewBox="0 0 24 24" fill="none"
+             stroke="currentColor" stroke-width="2.2"
+             stroke-linecap="round" stroke-linejoin="round"
+             aria-hidden="true">
+          <path d="m22 2-7 20-4-9-9-4z"/>
+          <path d="M22 2 11 13"/>
+        </svg>
+
         <span class="spinner" aria-hidden="true"></span>
         <span id="send-label">Send SMS</span>
+
       </button>
-      <button type="button" class="btn btn-ghost" id="clear-btn">Clear</button>
+
+      <button type="button" class="btn btn-ghost" id="clear-btn">
+        Clear 
+      </button>
+
     </div>
 
     <div class="note">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
-      <span>"Submitted" means TextBee accepted the request. It does not confirm the phone received the message, so check the recipient's phone to verify delivery.</span>
+
+      <svg width="18" height="18" viewBox="0 0 24 24"
+           fill="none" stroke="currentColor" stroke-width="2"
+           stroke-linecap="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="10"/>
+        <path d="M12 16v-4M12 8h.01"/>
+      </svg>
+
+      <span>
+        Your message request is submitted when TextBee accepts it.
+        This does not guarantee delivery. Please check the
+        recipient's phone to confirm they received your message.
+      </span>
+
     </div>
+
   </form>
 
   <aside aria-label="Message preview">
-    <p class="preview-label">Preview <small>How it will look</small></p>
+
+    <p class="preview-label">
+      Preview
+      <small>How your message will look</small>
+    </p>
+
     <div class="phone">
+
       <div class="phone-notch"></div>
+
       <div class="phone-to">
+
         <div class="avatar" aria-hidden="true">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+          <svg width="20" height="20" viewBox="0 0 24 24"
+               fill="none" stroke="currentColor"
+               stroke-width="2" stroke-linecap="round"
+               stroke-linejoin="round">
+            <circle cx="12" cy="8" r="4"/>
+            <path d="M4 21a8 8 0 0 1 16 0"/>
+          </svg>
         </div>
-        <div class="num empty" id="pv-to">No recipient yet</div>
+
+        <div class="num empty" id="pv-to">
+          No recipient yet
+        </div>
+
       </div>
+
       <div class="thread">
-        <div class="bubble empty" id="pv-msg">Your message appears here</div>
-        <div class="bubble-meta" id="pv-meta">Not sent</div>
+
+        <div class="bubble empty" id="pv-msg">
+          Your message preview will appear here
+        </div>
+
+        <div class="bubble-meta" id="pv-meta">
+          Not sent
+        </div>
+
       </div>
+
     </div>
+
   </aside>
+
 </div>
+
 {% endblock %}
 
+
 {% block scripts %}
+
 <script>
-  (function () {
-    const LIMIT = 480;
-    const form = document.getElementById('sms-form');
-    const msg = document.getElementById('id_message');
-    const rcpt = document.getElementById('id_recipient');
-    const chars = document.getElementById('chars');
-    const segs = document.getElementById('segments');
-    const bar = document.getElementById('meter-bar');
-    const pvMsg = document.getElementById('pv-msg');
-    const pvTo = document.getElementById('pv-to');
+(function () {
 
-    function refresh() {
-      const n = msg.value.length;
-      const near = n > LIMIT * 0.9;
-      chars.textContent = n + ' / ' + LIMIT + ' characters';
-      chars.classList.toggle('near', near);
-      const s = n === 0 ? 0 : (n <= 160 ? 1 : Math.ceil(n / 153));
-      segs.textContent = s === 1 ? '1 SMS' : s + ' SMS segments';
-      bar.style.width = Math.min(100, n / LIMIT * 100) + '%';
-      bar.classList.toggle('near', near);
+  const LIMIT = 480;
 
-      pvMsg.textContent = n ? msg.value : 'Your message appears here';
-      pvMsg.classList.toggle('empty', n === 0);
-      const to = rcpt.value.trim();
-      pvTo.textContent = to || 'No recipient yet';
-      pvTo.classList.toggle('empty', !to);
-    }
+  const form = document.getElementById('sms-form');
+  const msg = document.getElementById('id_message');
+  const rcpt = document.getElementById('id_recipient');
 
-    msg.addEventListener('input', refresh);
-    rcpt.addEventListener('input', refresh);
-    refresh();
+  const chars = document.getElementById('chars');
+  const segs = document.getElementById('segments');
+  const bar = document.getElementById('meter-bar');
 
-    document.getElementById('clear-btn').addEventListener('click', function () {
+  const pvMsg = document.getElementById('pv-msg');
+  const pvTo = document.getElementById('pv-to');
+
+  function refresh() {
+
+    const n = msg.value.length;
+    const near = n > LIMIT * 0.9;
+
+    chars.textContent = n + ' / ' + LIMIT + ' characters';
+
+    chars.classList.toggle('near', near);
+
+    const s = n === 0 ? 0 :
+      (n <= 160 ? 1 : Math.ceil(n / 153));
+
+    segs.textContent =
+      s === 1 ? '1 SMS segment' : s + ' SMS segments';
+
+    bar.style.width =
+      Math.min(100, n / LIMIT * 100) + '%';
+
+    bar.classList.toggle('near', near);
+
+    pvMsg.textContent =
+      n ? msg.value : 'Your message preview will appear here';
+
+    pvMsg.classList.toggle('empty', n === 0);
+
+    const to = rcpt.value.trim();
+
+    pvTo.textContent = to || 'No recipient yet';
+
+    pvTo.classList.toggle('empty', !to);
+  }
+
+  msg.addEventListener('input', refresh);
+  rcpt.addEventListener('input', refresh);
+
+  refresh();
+
+  // Clear form fields
+
+  document.getElementById('clear-btn')
+    .addEventListener('click', function () {
+
       rcpt.value = '';
       msg.value = '';
+
       refresh();
       rcpt.focus();
+
     });
 
-    form.addEventListener('submit', function () {
-      const b = document.getElementById('send-btn');
-      b.disabled = true;
-      b.classList.add('loading');
-      document.getElementById('send-label').textContent = 'Sending…';
-    });
+  // Sending animation
 
-    // Put the cursor on the first field with an error
-    const firstError = form.querySelector('.has-error input, .has-error textarea');
-    if (firstError) firstError.focus();
-  })();
+  form.addEventListener('submit', function () {
+
+    const button = document.getElementById('send-btn');
+
+    button.disabled = true;
+    button.classList.add('loading');
+
+    document.getElementById('send-label').textContent =
+      'Sending...';
+
+  });
+
+  // Focus the first field with an error
+
+  const firstError =
+    form.querySelector('.has-error input, .has-error textarea');
+
+  if (firstError) {
+    firstError.focus();
+  }
+
+})();
 </script>
+
 {% endblock %}
