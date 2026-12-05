@@ -858,5 +858,38 @@ tbody tr:hover {
     IT 120 – Integrative Programming and Technologies · Django + TextBee
   </footer>
   {% block scripts %}{% endblock %}
+<script>
+/* Phone number fields (data-ph-number): only allow what a PH mobile number can contain,
+   and stop typing once the number is complete.
+   09XXXXXXXXX = 11 digits, 639XXXXXXXXX / +639XXXXXXXXX = 12 digits. */
+(function () {
+  function limitPhNumber(value) {
+    var v = value.replace(/[^\d+\s-]/g, '');                 // digits, +, spaces, dashes
+    v = v.charAt(0) === '+' ? '+' + v.slice(1).replace(/\+/g, '') : v.replace(/\+/g, '');
+    var firstDigit = (v.match(/\d/) || [''])[0];
+    var maxDigits = firstDigit === '0' ? 11 : 12;
+    var digits = 0, out = '';
+    for (var i = 0; i < v.length; i++) {
+      var ch = v.charAt(i);
+      if (/\d/.test(ch)) {
+        if (digits === maxDigits) break;
+        digits++;
+      }
+      out += ch;
+    }
+    return out;
+  }
+
+  document.querySelectorAll('input[data-ph-number]').forEach(function (input) {
+    input.addEventListener('input', function () {
+      var limited = limitPhNumber(input.value);
+      if (limited !== input.value) {
+        input.value = limited;
+        input.dispatchEvent(new Event('input'));  // let the Send page preview update too
+      }
+    });
+  });
+})();
+</script>
 </body>
 </html>

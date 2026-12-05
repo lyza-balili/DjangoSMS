@@ -252,3 +252,32 @@ class ContactTests(TestCase):
         r = self.client.get(reverse('send'))
         self.assertContains(r, 'id="contact-picker"')
         self.assertContains(r, 'data-name="Maria"')
+
+
+class PhoneLengthTests(TestCase):
+    def post(self, recipient):
+        return self.client.post(reverse('send'), {'recipient': recipient, 'message': 'Hi'}, follow=True)
+
+    def test_too_many_digits_rejected(self):
+        for number in ('091712345678', '+6391712345678', '6391712345678'):
+            self.assertContains(self.post(number), 'Too many digits', msg_prefix=number)
+        self.assertEqual(SMSLog.objects.count(), 0)
+
+    def test_overlong_input_rejected(self):
+        self.assertContains(self.post('7' * 20), 'too long for a Philippine mobile number')
+
+    def test_formatted_number_still_accepted(self):
+        from .forms import normalize_ph_number
+        self.assertEqual(normalize_ph_number('+63 917 123 4567'), '+639171234567')
+        self.assertEqual(normalize_ph_number('0917-123-4567'), '+639171234567')
+
+    def test_phone_inputs_have_length_limit(self):
+        for url in (reverse('send'), reverse('contacts')):
+            r = self.client.get(url)
+            self.assertContains(r, 'maxlength="16"')
+            self.assertContains(r, 'data-ph-number')
+
+    def test_contact_too_many_digits_rejected(self):
+        r = self.client.post(reverse('contacts'), {'name': 'Juan', 'phone': '091712345678', 'note': ''})
+        self.assertContains(r, 'Too many digits')
+        self.assertEqual(Contact.objects.count(), 0)
