@@ -2,9 +2,22 @@
 {% block title %}History{% endblock %}
 
 {% block content %}
+<style>
+/* History page: five stat cards and the delivery-tracking column */
+.stats { grid-template-columns: repeat(5, 1fr); }
+.toolbar-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.contact-name { display: block; color: var(--muted); font-weight: 500; font-size: 11px; margin-top: 3px; }
+.status-stack { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.checked-at { color: var(--muted); font-size: 10px; }
+.act-buttons { display: flex; gap: 6px; flex-wrap: wrap; }
+@media (max-width: 900px) { .stats { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 750px) { .stats { grid-template-columns: repeat(2, 1fr); } }
+</style>
+
 <div class="page-head">
   <h1>Sending history</h1>
-  <p>Every sending attempt, newest first. "Submitted" means the provider accepted the request, not that the phone received it.</p>
+  <p>Every sending attempt, newest first. "Submitted" means TextBee accepted the request.
+     Use <strong>Check status</strong> to ask TextBee whether the phone sent it and whether the carrier confirmed delivery.</p>
 </div>
 
 <div class="stats">
@@ -15,6 +28,10 @@
   <div class="card stat">
     <div class="stat-label"><span class="dot ok"></span>Submitted</div>
     <div class="stat-value">{{ stats.submitted }}</div>
+  </div>
+  <div class="card stat">
+    <div class="stat-label"><span class="dot ok"></span>Delivered</div>
+    <div class="stat-value">{{ stats.delivered }}</div>
   </div>
   <div class="card stat">
     <div class="stat-label"><span class="dot err"></span>Failed</div>
@@ -31,9 +48,19 @@
     <nav class="tabs" aria-label="Filter by status">
       <a href="{% url 'history' %}" class="{% if not status %}active{% endif %}">All</a>
       <a href="?status=submitted" class="{% if status == 'SUBMITTED' %}active{% endif %}">Submitted</a>
+      <a href="?status=delivered" class="{% if status == 'DELIVERED' %}active{% endif %}">Delivered</a>
       <a href="?status=failed" class="{% if status == 'FAILED' %}active{% endif %}">Failed</a>
     </nav>
-    <span class="count">Showing {{ logs|length }} most recent</span>
+    <div class="toolbar-actions">
+      <span class="count">Showing {{ logs|length }} most recent</span>
+      {% if trackable_open %}
+      <form method="post" action="{% url 'refresh_all' %}">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <button type="submit" class="btn btn-ghost btn-sm">Check all statuses ({{ trackable_open }})</button>
+      </form>
+      {% endif %}
+    </div>
   </div>
 
   {% if logs %}
@@ -46,21 +73,46 @@
       {% for log in logs %}
         <tr>
           <td class="when">{{ log.created_at|date:"M d, Y" }}<br>{{ log.created_at|date:"g:i A" }}</td>
-          <td class="recipient">{{ log.recipient }}</td>
+          <td class="recipient">
+            {{ log.recipient }}
+            {% if log.contact_name %}<span class="contact-name">{{ log.contact_name }}</span>{% endif %}
+          </td>
           <td class="msg" title="{{ log.message }}">{{ log.message|truncatechars:90 }}</td>
           <td>
-            <span class="pill {{ log.status }}">
+            <div class="status-stack">
+              <span class="pill {{ log.status }}">
+                {% if log.status == 'SUBMITTED' %}
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5L20 7"/></svg>
+                {% else %}
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+                {% endif %}
+                {{ log.get_status_display }}
+              </span>
+
               {% if log.status == 'SUBMITTED' %}
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5L20 7"/></svg>
-              {% else %}
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+                {% if log.is_trackable %}
+                  <span class="pill {{ log.delivery_status|default:'UNKNOWN' }}" title="Delivery status from TextBee">
+                    {% if log.delivery_status %}{{ log.get_delivery_status_display }}{% else %}Not checked yet{% endif %}
+                  </span>
+                  {% if log.status_checked_at %}<span class="checked-at">Checked {{ log.status_checked_at|date:"M d, g:i A" }}</span>{% endif %}
+                {% else %}
+                  <span class="pill NOTRACK" title="Sent before tracking was added, or TextBee returned no tracking ID">Not tracked</span>
+                {% endif %}
               {% endif %}
-              {{ log.get_status_display }}
-            </span>
-            {% if log.status == 'FAILED' and log.detail %}<div class="detail">{{ log.detail }}</div>{% endif %}
+            </div>
+            {% if log.detail %}{% if log.status == 'FAILED' or log.delivery_status == 'FAILED' %}<div class="detail">{{ log.detail }}</div>{% endif %}{% endif %}
           </td>
           <td class="act">
+            <div class="act-buttons">
+            {% if log.is_trackable and not log.is_final %}
+            <form method="post" action="{% url 'refresh_status' log.pk %}">
+              {% csrf_token %}
+              <input type="hidden" name="next" value="{{ request.get_full_path }}">
+              <button type="submit" class="btn btn-ghost btn-sm">Check status</button>
+            </form>
+            {% endif %}
             <a class="btn btn-ghost btn-sm" href="{% url 'send' %}?to={{ log.recipient|urlencode }}&amp;msg={{ log.message|urlencode }}">Send again</a>
+            </div>
           </td>
         </tr>
       {% endfor %}

@@ -5,9 +5,9 @@
 
 | Member | Responsibility |
 |---|---|
-| Member 1 – *(name)* | Django project setup, views, URLs, application logic |
-| Member 2 – *(name)* | UI, forms, validation, user feedback |
-| Member 3 – *(name)* | SMS provider integration, testing, documentation, demo |
+| Member 1 – Lyza Kyth Balili | Django project setup, views, URLs, application logic |
+| Member 2 – Sophia Lhyn Guhiting | UI, forms, validation, user feedback |
+| Member 3 – Marc Red Caspe | SMS provider integration, testing, documentation, demo |
 
 ## Description
 A Django web app where a user enters a Philippine mobile number and a message, and the app sends the SMS through the **TextBee** gateway (your own Android phone acts as the sender). Intended users: students/staff sending short notifications to authorized test recipients.
@@ -17,12 +17,14 @@ A Django web app where a user enters a Philippine mobile number and a message, a
 - Server-side validation (empty/invalid number, empty message, 480-char limit)
 - Accepts `09XXXXXXXXX`, `639XXXXXXXXX`, `+639XXXXXXXXX` (normalized to `+639XXXXXXXXX`)
 - Error handling: missing/incorrect credentials, network errors, timeouts, provider rejections, provider downtime
-- Honest status: shows **"submitted"**, never claims delivery
+- Honest status: shows **"submitted"** right after sending, and only shows **"Delivered"** after TextBee confirms it
 - **Extras:**
+  - **Contact management:** add, edit, delete and search saved contacts (numbers are validated and stored as `+639XXXXXXXXX`); pick a contact from a dropdown on the Send page; contact names appear in the success message and the history
+  - **Message status tracking:** each accepted message keeps TextBee's batch ID. "Check status" (one message) or "Check all statuses" asks TextBee for the latest status: *Waiting for phone → Sent by phone → Delivered*, or *Not delivered* with the reason
   - Live character counter with SMS segment count and a progress bar
   - Live phone-style message preview
-  - Sending history dashboard: total / submitted / failed / success rate
-  - Filter history by status (All / Submitted / Failed)
+  - Sending history dashboard: total / submitted / delivered / failed / success rate
+  - Filter history by status (All / Submitted / Delivered / Failed)
   - "Send again" button that pre-fills the form from a past message
   - Clear button, loading spinner while sending, dismissible alerts, light and dark mode
 - CSRF protection, credentials only in environment variables
@@ -34,7 +36,7 @@ A Django web app where a user enters a Philippine mobile number and a message, a
 | Django 5.2 | Web framework (views, forms, templates, ORM, CSRF protection) |
 | requests | Calls the TextBee REST API |
 | python-dotenv | Loads credentials from the `.env` file |
-| SQLite | Stores the sending history |
+| SQLite | Stores the sending history and contacts |
 | HTML / CSS / JavaScript | User interface, character counter, live preview |
 | TextBee | SMS gateway (uses an Android phone as the sender) |
 
@@ -42,20 +44,20 @@ Exact versions are listed in `requirements.txt` (generated with `pip freeze`).
 
 ## Project structure
 ```
-sms_project/
+DjangoSMS/
 ├── manage.py
 ├── requirements.txt
 ├── .env.example            # placeholder config (the real .env is git-ignored)
 ├── sms_project/            # Django project: settings.py, urls.py
 └── sms_app/                # Django application
     ├── forms.py            # SMSForm + phone number validation/normalization
-    ├── services.py         # TextBee integration (send_sms, SMSError)
-    ├── views.py            # send_view (form + sending), history_view (dashboard)
-    ├── models.py           # SMSLog: one row per sending attempt
-    ├── urls.py             # "/" and "/history/"
+    ├── services.py         # TextBee integration (send_sms, get_delivery_status, SMSError)
+    ├── views.py            # sending, history dashboard, status checks, contacts
+    ├── models.py           # SMSLog (one row per attempt + delivery status), Contact
+    ├── urls.py             # "/", "/history/", "/contacts/" and the status-check actions
     ├── tests.py            # automated tests (provider mocked)
-    ├── static/sms_app/css/ # style.css (all page styling)
-    └── templates/sms_app/  # base.html, send.html, history.html
+    └── templates/sms_app/  # base.html (layout + shared styles), send.html, history.html,
+                            # contacts.html, contact_edit.html, _contact_fields.html
 ```
 
 ## SMS workflow
@@ -66,9 +68,10 @@ sms_project/
 | 3. Message | User types the message; counter shows characters and SMS segments | `send.html` |
 | 4. Validate | Server checks for empty/invalid number and empty/too-long message. If invalid, the form is shown again with the error under the field and **nothing is sent** | `forms.SMSForm` |
 | 5. Send | App sends `POST /gateway/devices/{device_id}/send-sms` to TextBee with the API key in the `x-api-key` header | `services.send_sms` |
-| 6. Feedback | Success: green "submitted to the provider – delivery not confirmed" message. Failure: red message explaining the problem (credentials, network, rejection). Every attempt is saved to History | `views.send_view`, `history.html` |
+| 6. Feedback | Success: green "submitted to the provider – delivery not confirmed" message. Failure: red message explaining the problem (credentials, network, rejection). Every attempt is saved to History with TextBee's batch ID | `views.send_view`, `history.html` |
+| 7. Track | On History, "Check status" calls `GET /gateway/devices/{device_id}/sms-batch/{batch_id}` and shows *Waiting for phone*, *Sent by phone*, *Delivered* or *Not delivered* | `services.get_delivery_status`, `views.refresh_status_view` |
 
-**Submitted vs. delivered:** an accepted API request only means TextBee received the request. The app therefore reports "Submitted", never "Delivered". You confirm delivery by checking the recipient phone.
+**Submitted vs. delivered:** an accepted API request only means TextBee received the request, so the app first reports "Submitted". It shows "Delivered" only after TextBee reports that the carrier confirmed delivery (via "Check status"). Some carriers don't send delivery reports, so a message can stay at "Sent by phone" even when it arrived. Check the recipient phone to be sure.
 
 ## Security
 - The TextBee API key and device ID are read from environment variables (`.env`) in `settings.py` and never appear in source code.
@@ -80,12 +83,13 @@ sms_project/
 ## Installation
 ```bash
 git clone <your-repo-url>
-cd sms_project
+cd DjangoSMS
 python -m venv venv
 venv\Scripts\activate          # Windows   (Mac/Linux: source venv/bin/activate)
 pip install -r requirements.txt
 python manage.py migrate
 ```
+Run `python manage.py migrate` again after pulling updates, so new tables (such as contacts) are created.
 
 ## Configure TextBee
 1. Create an account at https://textbee.dev.
@@ -98,7 +102,7 @@ python manage.py migrate
 ```bash
 python manage.py runserver
 ```
-Open http://127.0.0.1:8000/ (history at `/history/`).
+Open http://127.0.0.1:8000/ (history at `/history/`, contacts at `/contacts/`).
 
 ## Testing
 Automated tests (provider is mocked, no real SMS sent): `python manage.py test`
@@ -114,11 +118,20 @@ Automated tests (provider is mocked, no real SMS sent): `python manage.py test`
 | Provider rejects (HTTP 400) | Provider reason displayed | Pass |
 | Provider down (HTTP 503) | Understandable failure message | Pass |
 | Network error / timeout | Understandable failure message | Pass |
+| Accepted message | TextBee batch ID saved, status "Waiting for phone" | Pass |
+| Check status (sent / delivered / failed) | Status updated; failure reason shown | Pass |
+| Check status with wrong credentials or no internet | Error shown, status unchanged, key not exposed | Pass |
+| Check all statuses | Only messages that can still change are checked | Pass |
+| Add contact (valid / invalid / duplicate number) | Saved normalized / validation error / "already saved" | Pass |
+| Edit, delete and search contacts | Changes saved; deleting keeps message history | Pass |
+| Contact picker on Send page | Saved contacts listed; picking fills the number | Pass |
 
-Manual test with a real authorized phone: *(add date, number masked, and result here after you try it)*.
+Manual test with a real authorized phone (December 5, 2026): a test SMS was sent through Marc's TextBee device (Tecno Camon 40) to an authorized group member's phone (number not shown). The message arrived on the recipient phone, and the app showed the green "submitted" message and saved the attempt in History. Before the correct key was set, the app showed the "rejected the API credentials" error without revealing the key. All automated tests passed (`python manage.py test`).
 
 ## Known limitations
-- Delivery status is not tracked (only submission to the provider).
-- No user login; history is shared for the whole app.
+- Delivery status is checked when you click "Check status" (it is not updated automatically in the background).
+- "Delivered" depends on the carrier sending a delivery report; some don't, so a message may stay at "Sent by phone".
+- Messages sent before tracking was added show "Not tracked".
+- No user login; history and contacts are shared for the whole app.
 - TextBee needs the Android phone online with a SIM and load/SMS plan.
 - Philippine mobile numbers only.

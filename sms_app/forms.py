@@ -2,6 +2,8 @@ import re
 
 from django import forms
 
+from .models import Contact
+
 MAX_MESSAGE_LENGTH = 480  # 3 SMS segments
 
 
@@ -55,3 +57,36 @@ class SMSForm(forms.Form):
         if not message:
             raise forms.ValidationError('Write a message before sending.')
         return message
+
+
+class ContactForm(forms.ModelForm):
+    """Add or edit a saved contact. The number is stored normalized (+639XXXXXXXXX)."""
+
+    class Meta:
+        model = Contact
+        fields = ['name', 'phone', 'note']
+        labels = {'phone': 'Mobile number', 'note': 'Note (optional)'}
+        error_messages = {
+            'name': {'required': 'Enter a name for this contact.'},
+            'phone': {
+                'required': 'Enter the contact\'s mobile number.',
+                'unique': 'This number is already saved as a contact.',
+            },
+        }
+        widgets = {
+            'name': forms.TextInput(attrs={'class': 'text-input', 'placeholder': 'Juan Dela Cruz', 'autocomplete': 'off'}),
+            'phone': forms.TextInput(attrs={'class': 'text-input', 'placeholder': '09171234567', 'inputmode': 'tel', 'autocomplete': 'off'}),
+            'note': forms.TextInput(attrs={'class': 'text-input', 'placeholder': 'e.g. Group member, test recipient'}),
+        }
+
+    def clean_name(self):
+        name = self.cleaned_data['name'].strip()
+        if not name:
+            raise forms.ValidationError('Enter a name for this contact.')
+        return name
+
+    def clean_phone(self):
+        try:
+            return normalize_ph_number(self.cleaned_data['phone'])
+        except ValueError as exc:
+            raise forms.ValidationError(str(exc))

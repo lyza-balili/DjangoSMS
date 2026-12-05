@@ -1,0 +1,89 @@
+{% extends 'sms_app/base.html' %}
+{% block title %}Contacts{% endblock %}
+
+{% block content %}
+<style>
+.contacts-layout {
+  display: grid;
+  grid-template-columns: minmax(260px, .8fr) minmax(0, 1.6fr);
+  gap: 25px;
+  align-items: start;
+}
+.contacts-layout h2 { font-size: 16px; margin: 0 0 16px; color: var(--text); }
+.search { display: flex; gap: 8px; }
+.search .text-input { height: 36px; max-width: 240px; }
+.contact-note { color: var(--muted); font-size: 11px; }
+.act-buttons { display: flex; gap: 6px; flex-wrap: wrap; }
+.act-buttons form { display: inline; }
+.btn-danger { color: var(--danger); }
+.btn-danger:hover { background: #fff0f2; border-color: var(--danger); }
+@media (max-width: 750px) { .contacts-layout { grid-template-columns: 1fr; } }
+</style>
+
+<div class="page-head">
+  <h1>Contacts</h1>
+  <p>Save the numbers you text often, then pick them on the Send page. Only save authorized test recipients
+     (for example, group members who agreed to receive test messages).</p>
+</div>
+
+<div class="contacts-layout">
+
+  <form method="post" class="card form-card" novalidate aria-labelledby="add-contact-title">
+    {% csrf_token %}
+    <h2 id="add-contact-title">Add a contact</h2>
+    {% include 'sms_app/_contact_fields.html' %}
+    <div class="actions">
+      <button type="submit" class="btn btn-primary">Save contact</button>
+    </div>
+  </form>
+
+  <div class="card">
+    <div class="toolbar">
+      <form method="get" class="search" role="search">
+        <label for="q" class="sr-only">Search contacts</label>
+        <input type="search" id="q" name="q" value="{{ query }}" class="text-input" placeholder="Search name or number">
+        <button type="submit" class="btn btn-ghost btn-sm">Search</button>
+        {% if query %}<a href="{% url 'contacts' %}" class="btn btn-ghost btn-sm">Clear</a>{% endif %}
+      </form>
+      <span class="count">{{ contacts|length }} of {{ total }} contact{{ total|pluralize }}</span>
+    </div>
+
+    {% if contacts %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Name</th><th>Mobile number</th><th><span class="sr-only">Actions</span></th></tr>
+        </thead>
+        <tbody>
+        {% for c in contacts %}
+          <tr>
+            <td class="recipient">
+              {{ c.name }}
+              {% if c.note %}<div class="contact-note">{{ c.note }}</div>{% endif %}
+            </td>
+            <td>{{ c.phone }}</td>
+            <td class="act">
+              <div class="act-buttons">
+                <a class="btn btn-primary btn-sm" href="{% url 'send' %}?to={{ c.phone|urlencode }}">Send SMS</a>
+                <a class="btn btn-ghost btn-sm" href="{% url 'contact_edit' c.pk %}">Edit</a>
+                <form method="post" action="{% url 'contact_delete' c.pk %}"
+                      onsubmit="return confirm('Delete {{ c.name|escapejs }} from your contacts?');">
+                  {% csrf_token %}
+                  <button type="submit" class="btn btn-ghost btn-sm btn-danger">Delete</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+      <p>{% if query %}No contacts match "{{ query }}".{% else %}No contacts yet. Add your first one with the form.{% endif %}</p>
+    </div>
+    {% endif %}
+  </div>
+
+</div>
+{% endblock %}

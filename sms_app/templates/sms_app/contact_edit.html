@@ -1,0 +1,18 @@
+{% extends 'sms_app/base.html' %}
+{% block title %}Edit contact{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <h1>Edit contact</h1>
+  <p>Update {{ contact.name }}'s details. Past messages in the history are not changed.</p>
+</div>
+
+<form method="post" class="card form-card" novalidate style="max-width: 520px;">
+  {% csrf_token %}
+  {% include 'sms_app/_contact_fields.html' %}
+  <div class="actions">
+    <button type="submit" class="btn btn-primary">Save changes</button>
+    <a href="{% url 'contacts' %}" class="btn btn-ghost">Cancel</a>
+  </div>
+</form>
+{% endblock %}

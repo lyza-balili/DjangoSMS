@@ -1,0 +1,12 @@
+{% comment %}Shared fields for the add and edit contact forms.{% endcomment %}
+{% for field in form %}
+<div class="field{% if field.errors %} has-error{% endif %}">
+  <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+  {{ field }}
+  {% for e in field.errors %}
+    <div class="field-error">{{ e }}</div>
+  {% empty %}
+    {% if field.name == 'phone' %}<div class="hint">Example: 09171234567 or +639171234567</div>{% endif %}
+  {% endfor %}
+</div>
+{% endfor %}
